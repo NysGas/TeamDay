@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14532d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>TeamDay</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314532d'/%3E%3Cpath d='M18 33l9 9 19-20' stroke='white' stroke-width='7' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>
+  // ===== SETTINGS =====
+  // Paste the Web app URL from Apps Script (Deploy > New deployment > Web app) between the quotes.
+  const API_URL = 'https://script.google.com/macros/s/AKfycbxCSJuHjTXPGbVAsc1mBkczgOLzUMwxxn727EWCzYFDhvp7CR3tZW50f-QC3gDqDqCnBQ/exec';
+  const REFRESH_SECONDS = 30;
+</script>
+<style>
+  :root{
+    --bg:#f3f5f4; --card:#fff; --ink:#17201b; --muted:#5d6b63; --line:#e1e6e3;
+    --brand:#14532d; --brand-2:#1f7a45; --mine:#1d4ed8; --mine-bg:#e8efff;
+    --done:#15803d; --done-bg:#e7f6ec; --due:#b45309; --due-bg:#fff4e0; --bad:#b91c1c;
+    --r:14px; --shadow:0 1px 2px rgba(16,24,20,.06),0 2px 8px rgba(16,24,20,.05);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+  button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;-webkit-tap-highlight-color:transparent}
+  button:disabled{cursor:default}
+  .hide{display:none!important}
+  .wrap{max-width:760px;margin:0 auto;padding:0 14px}
+
+  /* header */
+  header{background:var(--brand);color:#fff;padding-top:env(safe-area-inset-top)}
+  .hbar{display:flex;align-items:center;gap:10px;min-height:56px}
+  .logo{width:30px;height:30px;border-radius:8px;background:#fff2;display:grid;place-items:center;flex:none}
+  .htitle{flex:1;min-width:0}
+  .htitle b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .htitle span{font-size:13px;opacity:.85}
+  .hbtn{background:#ffffff1f;color:#fff;border-radius:10px;padding:8px 12px;font-size:14px;font-weight:600}
+  .hbtn:active{background:#ffffff33}
+
+  /* progress strip */
+  .strip{display:flex;gap:10px;padding:10px 0 12px;align-items:center;flex-wrap:wrap}
+  .meter{flex:1 1 220px;min-width:180px}
+  .meter small{display:flex;justify-content:space-between;font-size:13px;opacity:.9;margin-bottom:5px}
+  .bar{height:8px;border-radius:9px;background:#ffffff2e;overflow:hidden}
+  .bar i{display:block;height:100%;background:#86efac;border-radius:9px;transition:width .4s}
+  .pill{font-size:13px;font-weight:700;border-radius:999px;padding:5px 10px;background:#ffffff24;white-space:nowrap}
+  .pill.warn{background:#fbbf24;color:#3b2500}
+
+  /* tabs */
+  nav.tabs{display:flex;gap:6px;background:var(--bg);position:sticky;top:0;z-index:4;padding:calc(10px + env(safe-area-inset-top)) 0 8px;margin:0 -14px;padding-left:14px;padding-right:14px}
+  nav.tabs button{flex:1;padding:10px 6px;border-radius:12px;background:var(--card);box-shadow:var(--shadow);font-weight:650;font-size:15px;color:var(--muted)}
+  nav.tabs button[aria-selected=true]{background:var(--ink);color:#fff}
+  nav.tabs .n{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:999px;background:#0001;font-size:12px;line-height:20px}
+  nav.tabs button[aria-selected=true] .n{background:#ffffff2e}
+
+  .chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+  .chips button{flex:none;padding:7px 12px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:14px;color:var(--muted);font-weight:600}
+  .chips button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+
+  h3.area{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:16px 4px 8px;display:flex;justify-content:space-between}
+  h3.area span{letter-spacing:0;text-transform:none;font-weight:500}
+
+  /* task card */
+  .task{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:12px;margin-bottom:8px;border:2px solid transparent}
+  .task.mine{border-color:#bcd0ff}
+  .task.isdone{background:#fafcfb}
+  .task.isdone .tname{color:var(--muted)}
+  .pick{flex:none;width:40px;height:40px;border-radius:12px;border:2px solid var(--line);display:grid;place-items:center;color:#98a59e;font-size:22px;font-weight:700;line-height:1}
+  .pick.on{background:var(--mine);border-color:var(--mine);color:#fff}
+  .tbody{flex:1;min-width:0}
+  .tname{font-weight:650;font-size:16px}
+  .meta{font-size:13px;color:var(--muted);margin-top:3px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+  .tag{font-size:12px;font-weight:700;border-radius:6px;padding:2px 7px;background:#eef1ef;color:var(--muted)}
+  .tag.due{background:var(--due-bg);color:var(--due)}
+  .tag.ok{background:var(--done-bg);color:var(--done)}
+  .tag.who{background:var(--mine-bg);color:var(--mine)}
+  .tip{font-size:12.5px;color:var(--muted);margin-top:4px;font-style:italic}
+  .undo{color:var(--mine);font-weight:700;font-size:13px;padding:2px 4px;text-decoration:underline}
+  .act{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+  .done-btn{min-width:84px;height:44px;border-radius:12px;background:var(--done);color:#fff;font-weight:750;font-size:15px;padding:0 12px;display:flex;align-items:center;justify-content:center;gap:6px}
+  .done-btn:active{background:#11652f}
+  .done-btn.again{background:var(--card);color:var(--done);border:2px solid var(--done)}
+  .done-btn:disabled{background:var(--done-bg);color:var(--done);border:0}
+  .x-btn{font-size:13px;color:var(--muted);padding:4px 2px;font-weight:600}
+  .busy{opacity:.55;pointer-events:none}
+
+  .empty{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:26px 18px;text-align:center;color:var(--muted);margin-top:6px}
+  .empty b{display:block;color:var(--ink);font-size:17px;margin-bottom:4px}
+  .empty button{margin-top:14px;background:var(--brand);color:#fff;border-radius:12px;padding:11px 18px;font-weight:700}
+
+  /* team */
+  .people{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:6px}
+  .person{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:12px}
+  .person b{display:block}
+  .person .big{font-size:26px;font-weight:800;color:var(--done)}
+  .person small{color:var(--muted)}
+  .feed{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
+  .feed div{display:flex;gap:10px;padding:11px 14px;border-top:1px solid var(--line);font-size:15px}
+  .feed div:first-child{border-top:0}
+  .feed time{color:var(--muted);font-variant-numeric:tabular-nums;width:72px;flex:none}
+  .feed .who{font-weight:650}
+  .feed .gone{text-decoration:line-through;color:var(--muted)}
+
+  /* login */
+  #login{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
+  #login header{position:static}
+  .lbody{flex:1;padding:20px 14px 40px;width:100%}
+  .lbody h2{margin:6px 4px 14px;font-size:22px}
+  .names{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .names button{background:var(--card);box-shadow:var(--shadow);border-radius:var(--r);padding:18px 12px;font-size:17px;font-weight:650;text-align:left;display:flex;align-items:center;gap:10px}
+  .av{width:36px;height:36px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:15px;font-weight:800;flex:none}
+  .pinbox{max-width:340px;margin:0 auto;text-align:center}
+  .pinbox .who{font-size:20px;font-weight:700;margin:4px 0 2px}
+  .dots{display:flex;gap:16px;justify-content:center;margin:18px 0 8px}
+  .dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--ink);display:block}
+  .dots i.on{background:var(--ink)}
+  .dots.shake{animation:shake .35s}
+  @keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+  .lerr{color:var(--bad);font-weight:600;min-height:22px;font-size:15px}
+  .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+  .pad button{height:64px;border-radius:16px;background:var(--card);box-shadow:var(--shadow);font-size:26px;font-weight:600}
+  .pad button:active{background:#e8ece9}
+  .pad .ghost{background:none;box-shadow:none;font-size:15px;color:var(--muted);font-weight:650}
+  .notice{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:18px;color:var(--muted)}
+  .notice b{color:var(--ink)}
+
+  #toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(120px);background:#1f2937;color:#fff;padding:12px 16px;border-radius:12px;font-weight:600;font-size:15px;max-width:92vw;width:max-content;text-align:center;transition:transform .25s,opacity .25s;opacity:0;visibility:hidden;z-index:20;box-shadow:0 8px 24px #0003}
+  #toast.show{transform:translateX(-50%) translateY(0);opacity:1;visibility:visible}
+  #toast.err{background:var(--bad)}
+  .spin{width:18px;height:18px;border:3px solid #fff6;border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite;display:inline-block}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  footer{color:var(--muted);font-size:12.5px;text-align:center;padding:22px 0 calc(28px + env(safe-area-inset-bottom))}
+</style>
+</head>
+<body>
+
+<!-- ============ SIGN IN ============ -->
+<section id="login" class="hide">
+  <header><div class="wrap hbar">
+    <div class="logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="htitle"><b id="lStore">TeamDay</b><span>Shift checklist</span></div>
+  </div></header>
+  <div class="lbody wrap">
+    <div id="pickName">
+      <h2>Who's working?</h2>
+      <div class="names" id="names"></div>
+      <div class="lerr" id="rosterErr" style="margin-top:12px"></div>
+    </div>
+    <div id="pinStep" class="pinbox hide">
+      <div class="av" id="pinAv" style="margin:6px auto 8px;width:52px;height:52px;font-size:20px"></div>
+      <div class="who" id="pinWho"></div>
+      <div style="color:var(--muted)">Enter your 4-digit PIN</div>
+      <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+      <div class="lerr" id="pinErr"></div>
+      <div class="pad" id="pad"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ APP ============ -->
+<section id="app" class="hide">
+  <header>
+    <div class="wrap">
+      <div class="hbar">
+        <div class="logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="htitle"><b id="hStore">TeamDay</b><span id="hWho"></span></div>
+        <button class="hbtn" id="refreshBtn" aria-label="Refresh">↻</button>
+        <button class="hbtn" id="signOut">Sign out</button>
+      </div>
+      <div class="strip">
+        <div class="meter">
+          <small><span>Once-a-day tasks</span><span id="dailyTxt">0 of 0 done</span></small>
+          <div class="bar"><i id="dailyBar" style="width:0"></i></div>
+        </div>
+        <span class="pill" id="dueTxt">0 due now</span>
+      </div>
+    </div>
+  </header>
+  <div class="wrap">
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="mine" aria-selected="true">My list <span class="n" id="nMine">0</span></button>
+      <button role="tab" data-tab="all" aria-selected="false">All tasks</button>
+      <button role="tab" data-tab="team" aria-selected="false">Team today</button>
+    </nav>
+    <div id="view"></div>
+    <footer id="foot"></footer>
+  </div>
+</section>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const initials = n => String(n).trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+  const tm = ts => new Date(ts).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+  const ago = ms => { const m = Math.round(ms/60000); if (m < 1) return 'just now'; if (m < 60) return m + ' min ago'; const h = Math.floor(m/60), r = m % 60; return h + 'h' + (r ? ' ' + r + 'm' : '') + ' ago'; };
+  const store = {
+    get(k){ try { return JSON.parse(localStorage.getItem('tt.' + k)); } catch(e){ return null; } },
+    set(k, v){ try { localStorage.setItem('tt.' + k, JSON.stringify(v)); } catch(e){} },
+    del(k){ try { localStorage.removeItem('tt.' + k); } catch(e){} }
+  };
+
+  let session = store.get('session');   // {token, name, store, idle}
+  let S = null;                          // latest server state
+  let skew = 0;                          // server clock - device clock
+  let tab = store.get('tab') || 'mine', filter = 'all';
+  let seq = 0, applied = 0, pending = 0;
+  const busyTasks = new Set();
+
+  // ---------- server ----------
+  async function api(body){
+    if (!/^https:\/\//.test(API_URL) && !/^\//.test(API_URL)) throw new Error('setup');
+    const r = await fetch(API_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(body), redirect:'follow'});
+    if (!r.ok) throw new Error('The task service is not answering (' + r.status + ').');
+    return r.json();
+  }
+  function toast(msg, err){
+    const t = $('#toast'); t.textContent = msg; t.className = 'show' + (err ? ' err' : '');
+    clearTimeout(toast.h); toast.h = setTimeout(() => t.className = err ? 'err' : '', err ? 4200 : 2200);
+  }
+
+  // ---------- sign in ----------
+  let pickedName = '', pin = '';
+  async function showLogin(msg){
+    session = null; store.del('session'); S = null;
+    $('#app').classList.add('hide'); $('#login').classList.remove('hide');
+    $('#pinStep').classList.add('hide'); $('#pickName').classList.remove('hide');
+    $('#rosterErr').textContent = msg || '';
+    const box = $('#names'); box.innerHTML = '<div style="color:var(--muted);padding:8px 4px">Loading team…</div>';
+    try {
+      const r = await api({action:'roster'});
+      if (!r.ok) throw new Error(r.error);
+      $('#lStore').textContent = r.store || 'TeamDay'; document.title = (r.store ? r.store + ' · ' : '') + 'TeamDay';
+      box.innerHTML = r.names.length ? r.names.map(n => `<button data-name="${esc(n)}"><span class="av">${esc(initials(n))}</span>${esc(n)}</button>`).join('')
+        : '<div class="notice"><b>No one on the team yet.</b><br>Add names and PINs on the Employees tab of the Google Sheet.</div>';
+    } catch(e){
+      box.innerHTML = e.message === 'setup'
+        ? '<div class="notice"><b>Almost ready.</b><br>This page isn\'t connected to the Google Sheet yet. Open index.html and paste the Apps Script Web app URL into <code>API_URL</code>.</div>'
+        : `<div class="notice"><b>Can't reach the task list.</b><br>${esc(e.message)}<br><br><button class="hbtn" style="background:var(--brand)" onclick="location.reload()">Try again</button></div>`;
+    }
+  }
+  $('#names').addEventListener('click', e => {
+    const b = e.target.closest('button[data-name]'); if (!b) return;
+    pickedName = b.dataset.name; pin = '';
+    $('#pinWho').textContent = pickedName; $('#pinAv').textContent = initials(pickedName);
+    $('#pinErr').textContent = ''; drawDots();
+    $('#pickName').classList.add('hide'); $('#pinStep').classList.remove('hide');
+  });
+  $('#pad').innerHTML = ['1','2','3','4','5','6','7','8','9','back','0','del'].map(k =>
+    k === 'back' ? '<button class="ghost" data-k="back">Not you?</button>' :
+    k === 'del' ? '<button class="ghost" data-k="del" aria-label="Delete">⌫</button>' :
+    `<button data-k="${k}">${k}</button>`).join('');
+  function drawDots(){ [...$('#dots').children].forEach((d, i) => d.classList.toggle('on', i < pin.length)); }
+  async function pressKey(k){
+    if (k === 'back'){ $('#pinStep').classList.add('hide'); $('#pickName').classList.remove('hide'); return; }
+    if (k === 'del'){ pin = pin.slice(0, -1); drawDots(); return; }
+    if (pin.length >= 4) return;
+    pin += k; drawDots(); $('#pinErr').textContent = '';
+    if (pin.length === 4){
+      $('#pad').classList.add('busy');
+      try {
+        const r = await api({action:'login', name: pickedName, pin});
+        if (!r.ok) throw new Error(r.error);
+        session = {token: r.token, name: r.name, store: r.store, idle: r.idle};
+        store.set('session', session); touch();
+        startApp();
+      } catch(e){
+        $('#pinErr').textContent = e.message === 'setup' ? 'Not connected yet.' : e.message;
+        const d = $('#dots'); d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake');
+        pin = ''; drawDots();
+      } finally { $('#pad').classList.remove('busy'); }
+    }
+  }
+  $('#pad').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (b) pressKey(b.dataset.k); });
+  document.addEventListener('keydown', e => {
+    if ($('#pinStep').classList.contains('hide')) return;
+    if (/^\d$/.test(e.key)) pressKey(e.key); else if (e.key === 'Backspace') pressKey('del');
+  });
+
+  // ---------- idle sign-out ----------
+  function touch(){ store.set('active', Date.now()); }
+  ['pointerdown','keydown','scroll','touchstart'].forEach(ev => addEventListener(ev, () => { if (session) touch(); }, {passive:true}));
+  function idleExpired(){ const a = store.get('active') || 0, mins = (session && session.idle) || 10; return Date.now() - a > mins * 60000; }
+  setInterval(() => { if (session && idleExpired()) showLogin('Signed out after being idle. Your list is saved.'); }, 20000);
+
+  // ---------- app ----------
+  function startApp(){
+    $('#login').classList.add('hide'); $('#app').classList.remove('hide');
+    $('#hStore').textContent = session.store || 'TeamDay';
+    $('#hWho').textContent = 'Signed in: ' + session.name;
+    document.title = (session.store ? session.store + ' · ' : '') + 'TeamDay';
+    setTab(tab); render(); refresh();
+  }
+  async function refresh(quiet){
+    if (!session) return;
+    const my = ++seq;
+    try {
+      const r = await api({action:'state', token: session.token});
+      handle(r, my);
+    } catch(e){ if (!quiet) toast(e.message, true); }
+  }
+  function handle(r, my){
+    if (!r.ok){
+      if (r.auth) return showLogin(r.error);
+      throw new Error(r.error);
+    }
+    if (my < applied) return;          // an older reply arrived late
+    applied = my; S = r; skew = r.now - Date.now();
+    if (pending === 0) render();
+  }
+  async function act(type, taskId, ref){
+    if (!S) return;
+    const my = ++seq;
+    // optimistic: show the change right away
+    S.log.push({id:'tmp' + my, ts: Date.now() + skew, emp: session.name, action: type, taskId, status: type === 'done' ? 'OK' : '', undoes: ref || ''});
+    if (type === 'undo'){ const t = S.log.find(x => x.id === ref); if (t) t.status = 'Undone'; }
+    busyTasks.add(taskId); pending++; render();
+    try {
+      const r = await api({action:'act', token: session.token, type, taskId, ref});
+      pending--; busyTasks.delete(taskId);
+      if (!r.ok && !r.auth){ toast(r.error, true); await refresh(true); return; }
+      handle(r, my);
+      if (type === 'done') toast('Nice — marked done ✓');
+      if (type === 'undo') toast('Undone');
+    } catch(e){
+      pending--; busyTasks.delete(taskId);
+      toast(e.message || 'No connection — try again.', true); await refresh(true);
+    }
+    render();
+  }
+
+  // ---------- derive ----------
+  function model(){
+    const now = Date.now() + skew, me = session.name;
+    const by = {};
+    for (const t of S.tasks) by[t.id] = {t, dones: [], claimers: new Map()};
+    for (const x of S.log){
+      const m = by[x.taskId]; if (!m) continue;
+      if (x.action === 'done' && x.status === 'OK') m.dones.push(x);
+      if (x.action === 'claim') m.claimers.set(x.emp, true);
+      if (x.action === 'unclaim') m.claimers.delete(x.emp);
+    }
+    const list = S.tasks.map(t => {
+      const m = by[t.id], last = m.dones[m.dones.length - 1];
+      const mineLast = [...m.dones].reverse().find(d => d.emp === me);
+      const doneToday = t.type === 'daily' && !!last;
+      const dueAt = t.type === 'repeat' && t.every ? (last ? last.ts + t.every * 3600e3 : 0) : null;
+      const due = t.type === 'repeat' && t.every > 0 && now >= dueAt;
+      return {t, last, count: m.dones.length, mine: m.claimers.has(me),
+              others: [...m.claimers.keys()].filter(n => n !== me), mineLast, doneToday, due, dueAt, now};
+    });
+    return list;
+  }
+
+  // ---------- render ----------
+  function setTab(t){
+    tab = t; store.set('tab', t);
+    document.querySelectorAll('nav.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
+  }
+  document.querySelector('nav.tabs').addEventListener('click', e => {
+    const b = e.target.closest('button[data-tab]'); if (!b) return; setTab(b.dataset.tab); render(); scrollTo({top:0});
+  });
+
+  function card(x, where){
+    const t = x.t, busy = busyTasks.has(t.id);
+    const bits = [];
+    if (t.type === 'daily'){
+      bits.push('<span class="tag">Once a day</span>');
+      if (x.last) bits.push(`<span class="tag ok">✓ Done ${tm(x.last.ts)} · ${esc(x.last.emp === session.name ? 'you' : x.last.emp)}</span>`);
+      else bits.push('<span class="tag due">Not done yet</span>');
+    } else {
+      bits.push(`<span class="tag">${t.every ? 'Every ' + t.every + 'h' : 'As needed'}</span>`);
+      if (x.last) bits.push(`<span>${x.count}× today · last ${tm(x.last.ts)} by ${esc(x.last.emp === session.name ? 'you' : x.last.emp)}</span>`);
+      else bits.push('<span>Not done yet today</span>');
+      if (x.due) bits.push('<span class="tag due">Due now</span>');
+      else if (x.dueAt) bits.push(`<span class="tag ok">Good until ${tm(x.dueAt)}</span>`);
+    }
+    if (x.others.length) bits.push(`<span class="tag who">On ${esc(x.others.join(', '))}'s list</span>`);
+    let undo = '';
+    if (x.mineLast && !String(x.mineLast.id).startsWith('tmp') && (t.type === 'daily' || x.now - x.mineLast.ts < 3600e3))
+      undo = ` <button class="undo" data-undo="${esc(x.mineLast.id)}" data-task="${esc(t.id)}">Undo</button>`;
+    const doneBtn = t.type === 'daily' && x.doneToday
+      ? `<button class="done-btn" disabled>✓ Done</button>`
+      : `<button class="done-btn${x.last && t.type === 'repeat' && !x.due ? ' again' : ''}" data-done="${esc(t.id)}">${busy ? '<span class="spin"></span>' : (x.last && t.type === 'repeat' ? '✓ Did it' : '✓ Done')}</button>`;
+    const pick = where === 'all'
+      ? `<button class="pick${x.mine ? ' on' : ''}" data-pick="${esc(t.id)}" aria-pressed="${x.mine}" aria-label="${x.mine ? 'Remove from' : 'Add to'} my list">${x.mine ? '✓' : '+'}</button>` : '';
+    const remove = where === 'mine' ? `<button class="x-btn" data-unpick="${esc(t.id)}">Remove</button>` : '';
+    return `<div class="task${x.mine && where === 'all' ? ' mine' : ''}${x.doneToday ? ' isdone' : ''}${busy ? ' busy' : ''}">
+      ${pick}
+      <div class="tbody"><div class="tname">${esc(t.task)}</div>
+        <div class="meta">${bits.join('')}${undo}</div>
+        ${t.tip && !x.doneToday ? `<div class="tip">${esc(t.tip)}</div>` : ''}
+      </div>
+      <div class="act">${doneBtn}${remove}</div>
+    </div>`;
+  }
+
+  function render(){
+    if (!session) return;
+    const v = $('#view');
+    if (!S){ v.innerHTML = '<div class="empty"><span class="spin" style="border-color:#0002;border-top-color:var(--brand)"></span><br>Loading tasks…</div>'; return; }
+    const L = model();
+    const daily = L.filter(x => x.t.type === 'daily'), dDone = daily.filter(x => x.doneToday).length;
+    const dueN = L.filter(x => x.due).length;
+    $('#dailyTxt').textContent = `${dDone} of ${daily.length} done`;
+    $('#dailyBar').style.width = (daily.length ? Math.round(100 * dDone / daily.length) : 0) + '%';
+    $('#dueTxt').textContent = `${dueN} due now`; $('#dueTxt').classList.toggle('warn', dueN > 0);
+    const mine = L.filter(x => x.mine);
+    $('#nMine').textContent = mine.length;
+
+    if (tab === 'mine'){
+      if (!mine.length){
+        v.innerHTML = `<div class="empty"><b>Your list is empty</b>Pick the tasks you'll handle this shift. They stay on your list all day, even if you sign out.<br><button data-go="all">Choose tasks</button></div>`;
+      } else {
+        const open = mine.filter(x => !x.doneToday).sort((a, b) => (b.due - a.due));
+        const fin = mine.filter(x => x.doneToday);
+        v.innerHTML = open.map(x => card(x, 'mine')).join('') +
+          (fin.length ? `<h3 class="area">Finished<span>${fin.length}</span></h3>` + fin.map(x => card(x, 'mine')).join('') : '') +
+          `<div style="text-align:center;margin-top:14px"><button class="x-btn" data-go="all" style="font-size:15px;color:var(--mine)">+ Add more tasks</button></div>`;
+      }
+    } else if (tab === 'all'){
+      const F = {all: () => true, due: x => x.due || (x.t.type === 'daily' && !x.doneToday), open: x => !x.last, done: x => !!x.last};
+      const labels = {all:'All', due:'Needs doing', open:'Not touched today', done:'Done today'};
+      let html = `<div class="chips">${Object.keys(labels).map(k => `<button data-filter="${k}" aria-pressed="${filter === k}">${labels[k]}</button>`).join('')}</div>`;
+      const shown = L.filter(F[filter]);
+      const areas = [...new Set(S.tasks.map(t => t.area))];
+      for (const a of areas){
+        const items = shown.filter(x => x.t.area === a).sort((p, q) => (p.doneToday - q.doneToday));
+        if (!items.length) continue;
+        const left = items.filter(x => !x.doneToday && (x.t.type === 'daily' || x.due)).length;
+        html += `<h3 class="area">${esc(a)}<span>${left ? left + ' need doing' : 'all good'}</span></h3>` + items.map(x => card(x, 'all')).join('');
+      }
+      if (!shown.length) html += '<div class="empty"><b>Nothing here</b>Try another filter.</div>';
+      v.innerHTML = html;
+    } else {
+      const dones = S.log.filter(x => x.action === 'done');
+      const ok = dones.filter(x => x.status === 'OK');
+      const people = {};
+      for (const x of ok) people[x.emp] = (people[x.emp] || 0) + 1;
+      const name = id => (S.tasks.find(t => t.id === id) || {}).task || id;
+      const ppl = Object.entries(people).sort((a, b) => b[1] - a[1]);
+      v.innerHTML = (ppl.length ? `<div class="people">${ppl.map(([n, c]) => `<div class="person"><b>${esc(n)}</b><span class="big">${c}</span> <small>done today</small></div>`).join('')}</div>` : '') +
+        `<h3 class="area">Today's check-offs<span>${ok.length}</span></h3>` +
+        (dones.length ? `<div class="feed">${dones.slice().reverse().map(x => `<div><time>${tm(x.ts)}</time><span class="${x.status === 'OK' ? '' : 'gone'}"><span class="who">${esc(x.emp)}</span> — ${esc(name(x.taskId))}</span></div>`).join('')}</div>`
+          : '<div class="empty"><b>Nothing checked off yet today</b>Check-offs from the whole team show up here.</div>');
+    }
+    $('#foot').textContent = `Business day ${S.day} · updated ${tm(Date.now())}`;
+  }
+
+  $('#view').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.go){ setTab(b.dataset.go); render(); scrollTo({top:0}); return; }
+    if (b.dataset.filter){ filter = b.dataset.filter; render(); return; }
+    if (b.dataset.pick){ const x = model().find(y => y.t.id === b.dataset.pick); act(x && x.mine ? 'unclaim' : 'claim', b.dataset.pick); return; }
+    if (b.dataset.unpick){ act('unclaim', b.dataset.unpick); return; }
+    if (b.dataset.done){ act('done', b.dataset.done); return; }
+    if (b.dataset.undo){ act('undo', b.dataset.task, b.dataset.undo); return; }
+  });
+  $('#signOut').addEventListener('click', () => showLogin('Signed out. Your list is saved for today.'));
+  $('#refreshBtn').addEventListener('click', () => { refresh(); toast('Refreshing…'); });
+
+  setInterval(() => { if (session && S && !document.hidden && pending === 0) refresh(true); }, REFRESH_SECONDS * 1000);
+  setInterval(() => { if (session && S && pending === 0) render(); }, 60000); // keep "due" times current
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && session){ if (idleExpired()) showLogin('Signed out after being idle. Your list is saved.'); else refresh(true); } });
+
+  // ---------- boot ----------
+  if (session && session.token && !idleExpired()) startApp(); else showLogin();
+})();
+</script>
+</body>
+</html>
